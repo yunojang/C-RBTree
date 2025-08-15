@@ -2,6 +2,25 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "build",
+            "type": "shell",
+            "command": "cd ${workspaceFolder}/rbtree_lab && make -C src",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/rbtree_lab"
+            }
+        },
+        {
             "label": "build-and-test",
             "type": "shell",
             "command": "cd ${workspaceFolder}/rbtree_lab && make -C test test-rbtree",

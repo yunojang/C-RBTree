@@ -6,6 +6,9 @@ test: test-rbtree
 	./test-rbtree
 	valgrind ./test-rbtree
 
+debug: test-rbtree
+	gdb ./test-rbtree
+
 test-rbtree: test-rbtree.o ../src/rbtree.o
 
 ../src/rbtree.o:
