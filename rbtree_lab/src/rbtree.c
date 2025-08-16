@@ -13,21 +13,21 @@ rbtree *new_rbtree(void)
 
 // ---
 
-void delete_tree(node_t **n)
+static void delete_tree(node_t *root)
 {
-  if ((*n) == NULL)
+  if (root == NULL)
   {
     return;
   }
-  delete_tree(&((*n)->left));
-  delete_tree(&((*n)->right));
-  free(*n);
-  *n = NULL;
+  delete_tree(root->left);
+  delete_tree(root->right);
+  free(root);
 }
 
 void delete_rbtree(rbtree *t)
 {
-  delete_tree(&(t->root));
+  delete_tree(t->root);
+  free(t->nil);
   free(t);
 }
 
@@ -39,8 +39,24 @@ node_t *rbtree_insert(rbtree *t, const key_t key)
 
 node_t *rbtree_find(const rbtree *t, const key_t key)
 {
-  // TODO: implement find
-  return t->root;
+  node_t *cur = t->root;
+  while (cur != NULL)
+  {
+    if (cur->key == key)
+    {
+      return cur;
+    }
+
+    if (key < cur->key)
+    {
+      cur = cur->left;
+    }
+    else
+    {
+      cur = cur->right;
+    }
+  }
+  return NULL;
 }
 
 node_t *rbtree_min(const rbtree *t)
@@ -65,12 +81,18 @@ node_t *rbtree_max(const rbtree *t)
 
 int rbtree_erase(rbtree *t, node_t *p)
 {
-  // TODO: implement erase
   return 0;
 }
 
 int rbtree_to_array(const rbtree *t, key_t *arr, const size_t n)
 {
-  // TODO: implement to_array
+  if (arr == NULL || t == NULL)
+  {
+    return 1;
+  }
+  // arr list -> rbtree (insert)
+  // rbtree to array
+
+  node_t *cur = t->root;
   return 0;
 }
