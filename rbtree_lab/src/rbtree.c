@@ -4,29 +4,46 @@
 
 rbtree *new_rbtree(void)
 {
-  rbtree *tree = malloc(sizeof(rbtree));
-  tree->root = NULL;
+  // tree struct 생성
+  rbtree *tree = calloc(1, sizeof(rbtree));
+  if (tree == NULL)
+  {
+    return NULL;
+  }
+
+  // tree nil(sentinel) 생성
   tree->nil = calloc(1, sizeof(node_t));
+  if (tree->nil == NULL)
+  {
+    free(tree);
+    return NULL;
+  }
   tree->nil->color = RBTREE_BLACK;
+  tree->nil->left = tree->nil->right = tree->nil->parent = tree->nil;
+  tree->root = tree->nil; // 트리의 sentinel - nil
   return tree;
 }
 
 // ---
 
-static void delete_tree(node_t *root)
+static void free_subtree(rbtree *t, node_t *root)
 {
-  if (root == NULL)
+  if (root == t->nil)
   {
     return;
   }
-  delete_tree(root->left);
-  delete_tree(root->right);
+  free_subtree(t, root->left);
+  free_subtree(t, root->right);
   free(root);
 }
 
 void delete_rbtree(rbtree *t)
 {
-  delete_tree(t->root);
+  if (!t)
+  {
+    return;
+  }
+  free_subtree(t, t->root);
   free(t->nil);
   free(t);
 }
@@ -40,7 +57,7 @@ node_t *rbtree_insert(rbtree *t, const key_t key)
 node_t *rbtree_find(const rbtree *t, const key_t key)
 {
   node_t *cur = t->root;
-  while (cur != NULL)
+  while (cur != t->nil)
   {
     if (cur->key == key)
     {
@@ -56,13 +73,14 @@ node_t *rbtree_find(const rbtree *t, const key_t key)
       cur = cur->right;
     }
   }
+  // nil 까지 찾지 못함
   return NULL;
 }
 
 node_t *rbtree_min(const rbtree *t)
 {
   node_t *cur = t->root;
-  while (cur->left != NULL)
+  while (cur->left != t->nil)
   {
     cur = cur->left;
   }
@@ -72,7 +90,7 @@ node_t *rbtree_min(const rbtree *t)
 node_t *rbtree_max(const rbtree *t)
 {
   node_t *cur = t->root;
-  while (cur->right != NULL)
+  while (cur->right != t->nil)
   {
     cur = cur->right;
   }
@@ -86,10 +104,6 @@ int rbtree_erase(rbtree *t, node_t *p)
 
 int rbtree_to_array(const rbtree *t, key_t *arr, const size_t n)
 {
-  if (arr == NULL || t == NULL)
-  {
-    return 1;
-  }
   // arr list -> rbtree (insert)
   // rbtree to array
 
