@@ -65,13 +65,8 @@ node_t *bst_insert(rbtree *t, const key_t key)
   node_t **cur = &(t->root);
   while ((*cur) != t->nil)
   {
-    if (key == (*cur)->key)
-    {
-      return NULL;
-    }
-
     parent = *cur;
-    if (key < (*cur)->key)
+    if (key <= (*cur)->key)
     {
       cur = &((*cur)->left);
     }
@@ -148,10 +143,6 @@ static void rotate_left(node_t *p)
 
 static void rebalance(rbtree *t, node_t *cur)
 {
-  if (cur == NULL || cur->color == RBTREE_BLACK)
-  {
-    return;
-  }
   node_t *p = cur->parent;
   if (p == t->nil)
   {
@@ -173,6 +164,7 @@ static void rebalance(rbtree *t, node_t *cur)
   if (uncle->color == RBTREE_RED)
   {
     flipColors(gp, p, uncle);
+    rebalance(t, gp);
   }
   // 삼촌이 black
   else
@@ -206,8 +198,6 @@ static void rebalance(rbtree *t, node_t *cur)
     }
     *gp_ptr = p;
   }
-
-  rebalance(t, gp);
 }
 
 node_t *rbtree_insert(rbtree *t, const key_t key)
