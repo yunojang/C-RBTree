@@ -117,31 +117,91 @@ static void flipColors(node_t *p, node_t *c1, node_t *c2)
   }
 }
 
-static void rotate_right(node_t *p)
+static void rotate_right(rbtree *t, node_t *p)
 {
   node_t *new_p = p->left;
+  // 부모 연결
   new_p->parent = p->parent;
+  // 부모에서 자식 연결
+  if (new_p->parent == t->nil)
+  {
+    t->root = new_p;
+  }
+  else if (new_p->parent->left == p)
+  {
+    new_p->parent->left = new_p;
+  }
+  else
+  {
+    new_p->parent->right = new_p;
+  }
 
-  p->parent = new_p;
-  p->left = new_p->right;
-  new_p->right->parent = p;
+  node_t *sub = new_p->right;
+  p->left = sub;
+  if (sub != t->nil)
+  {
+    sub->parent = p;
+  }
 
   new_p->right = p;
+  p->parent = new_p;
 }
 
-static void rotate_left(node_t *p)
+// static void rotate_right(node_t *p)
+// {
+//   node_t *new_p = p->left;
+//   new_p->parent = p->parent;
+
+//   p->parent = new_p;
+//   p->left = new_p->right;
+//   new_p->right->parent = p;
+
+//   new_p->right = p;
+// }
+
+static void rotate_left(rbtree *t, node_t *p)
 {
   node_t *new_p = p->right;
+  // 부모 연결
   new_p->parent = p->parent;
+  // 부모에서 자식 연결
+  if (new_p->parent == t->nil)
+  {
+    t->root = new_p;
+  }
+  else if (new_p->parent->left == p)
+  {
+    new_p->parent->left = new_p;
+  }
+  else
+  {
+    new_p->parent->right = new_p;
+  }
 
-  p->parent = new_p;
-  p->right = new_p->left;
-  new_p->left->parent = p;
+  node_t *sub = new_p->left;
+  p->right = sub;
+  if (sub != t->nil)
+  {
+    sub->parent = p;
+  }
 
   new_p->left = p;
+  p->parent = new_p;
 }
 
-static void rebalance(rbtree *t, node_t *cur)
+// static void rotate_left(node_t *p)
+// {
+//   node_t *new_p = p->right;
+//   new_p->parent = p->parent;
+
+//   p->parent = new_p;
+//   p->right = new_p->left;
+//   new_p->left->parent = p;
+
+//   new_p->left = p;
+// }
+
+static void rbtree_insert_fixup(rbtree *t, node_t *cur)
 {
   node_t *p = cur->parent;
   if (p == t->nil)
@@ -164,7 +224,7 @@ static void rebalance(rbtree *t, node_t *cur)
   if (uncle->color == RBTREE_RED)
   {
     flipColors(gp, p, uncle);
-    rebalance(t, gp);
+    rbtree_insert_fixup(t, gp);
   }
   // 삼촌이 black
   else
@@ -172,38 +232,34 @@ static void rebalance(rbtree *t, node_t *cur)
     // 꺾인 상태
     if (is_parent_left ^ is_cur_left)
     {
-      node_t **p_ptr = is_parent_left ? &(gp->left) : &(gp->right);
       if (is_cur_left)
       {
-        rotate_right(p);
+        rotate_right(t, p);
       }
       else
       {
-        rotate_left(p);
+        rotate_left(t, p);
       }
-      *p_ptr = cur;
       p = cur;
     }
 
-    node_t **gp_ptr = (gp->parent->left == gp) ? &(gp->parent->left) : &(gp->parent->right);
     change_color(gp);
     change_color(p);
     if (is_parent_left)
     {
-      rotate_right(gp);
+      rotate_right(t, gp);
     }
     else
     {
-      rotate_left(gp);
+      rotate_left(t, gp);
     }
-    *gp_ptr = p;
   }
 }
 
 node_t *rbtree_insert(rbtree *t, const key_t key)
 {
   node_t *inserted = bst_insert(t, key);
-  rebalance(t, inserted);
+  rbtree_insert_fixup(t, inserted);
   return inserted;
 }
 
