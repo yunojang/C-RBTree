@@ -117,24 +117,30 @@ static void filp_colors(node_t *p, node_t *c1, node_t *c2)
   }
 }
 
-static void rotate_right(rbtree *t, node_t *p)
+// child를 parent위치로 이식하기
+static void transplant(rbtree *t, node_t *p, node_t *c)
 {
-  node_t *new_p = p->left;
-  // 부모 연결
-  new_p->parent = p->parent;
   // 부모에서 자식 연결
-  if (new_p->parent == t->nil)
+  if (p->parent == t->nil)
   {
-    t->root = new_p;
+    t->root = c;
   }
-  else if (new_p->parent->left == p)
+  else if (p->parent->left == p)
   {
-    new_p->parent->left = new_p;
+    p->parent->left = c;
   }
   else
   {
-    new_p->parent->right = new_p;
+    p->parent->right = c;
   }
+  // 부모 변경
+  c->parent = p->parent;
+}
+
+static void rotate_right(rbtree *t, node_t *p)
+{
+  node_t *new_p = p->left;
+  transplant(t, p, new_p);
 
   node_t *sub = new_p->right;
   p->left = sub;
@@ -150,21 +156,7 @@ static void rotate_right(rbtree *t, node_t *p)
 static void rotate_left(rbtree *t, node_t *p)
 {
   node_t *new_p = p->right;
-  // 부모 연결
-  new_p->parent = p->parent;
-  // 부모에서 자식 연결
-  if (new_p->parent == t->nil)
-  {
-    t->root = new_p;
-  }
-  else if (new_p->parent->left == p)
-  {
-    new_p->parent->left = new_p;
-  }
-  else
-  {
-    new_p->parent->right = new_p;
-  }
+  transplant(t, p, new_p);
 
   node_t *sub = new_p->left;
   p->right = sub;
@@ -262,25 +254,43 @@ node_t *rbtree_find(const rbtree *t, const key_t key)
   return NULL;
 }
 
+node_t *tree_min(rbtree *t, node_t *root)
+{
+  if (root->left == t->nil)
+  {
+    return root;
+  }
+  tree_min(t, root->left);
+}
+
 node_t *rbtree_min(const rbtree *t)
 {
-  node_t *cur = t->root;
-  while (cur->left != t->nil)
+  return tree_min(t, t->root);
+}
+
+node_t *tree_max(rbtree *t, node_t *root)
+{
+  if (root->right == t->nil)
   {
-    cur = cur->left;
+    return root;
   }
-  return cur;
+  tree_max(t, root->right);
 }
 
 node_t *rbtree_max(const rbtree *t)
 {
-  node_t *cur = t->root;
-  while (cur->right != t->nil)
-  {
-    cur = cur->right;
-  }
-  return cur;
+  return tree_max(t, t->root);
 }
+
+// node_t *rbtree_max(const rbtree *t)
+// {
+//   node_t *cur = t->root;
+//   while (cur->right != t->nil)
+//   {
+//     cur = cur->right;
+//   }
+//   return cur;
+// }
 
 int rbtree_erase(rbtree *t, node_t *p)
 {
