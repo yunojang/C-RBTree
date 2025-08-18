@@ -24,7 +24,7 @@ rbtree *new_rbtree(void)
   return tree;
 }
 
-// ---
+// --- free
 
 static void free_subtree(rbtree *t, node_t *root)
 {
@@ -48,10 +48,173 @@ void delete_rbtree(rbtree *t)
   free(t);
 }
 
+// -- utils
+
+node_t *new_node(rbtree *t, node_t *parent, key_t key)
+{
+  node_t *node = malloc(sizeof(node_t));
+  node->key = key;
+  node->color = RBTREE_RED;
+  node->parent = parent;
+  node->left = node->right = t->nil;
+}
+
+node_t *bst_insert(rbtree *t, const key_t key)
+{
+  node_t *parent = t->nil;
+  node_t **cur = &(t->root);
+  while ((*cur) != t->nil)
+  {
+    if (key == (*cur)->key)
+    {
+      return NULL;
+    }
+
+    parent = *cur;
+    if (key < (*cur)->key)
+    {
+      cur = &((*cur)->left);
+    }
+    else
+    {
+      cur = &((*cur)->right);
+    }
+  }
+
+  // cur: 포인터의 주소값
+  // *cur -> parent의 left혹은 right에 새 노드를 설정.
+  *cur = new_node(t, parent, key);
+  return *cur;
+}
+
+static black(node_t *n, int extra_black)
+{
+  return n ? ((n->color == RBTREE_BLACK ? 1 : 0) + extra_black) : 0;
+}
+
+static void change_color(node_t *n)
+{
+  if (!n)
+  {
+    return;
+  }
+
+  if (black(n, 0))
+  {
+    n->color = RBTREE_RED;
+  }
+  else
+  {
+    n->color = RBTREE_BLACK;
+  }
+}
+
+static void flipColors(node_t *p, node_t *c1, node_t *c2)
+{
+  int to_parent = p->color == RBTREE_BLACK && c1->color == RBTREE_RED && c2->color == RBTREE_RED;
+  int to_child = p->color == RBTREE_RED && c1->color == RBTREE_BLACK && c2->color == RBTREE_BLACK;
+
+  if (to_parent || to_child)
+  {
+    change_color(p);
+    change_color(c1);
+    change_color(c2);
+  }
+}
+
+static void rotate_right(node_t *p)
+{
+  node_t *new_p = p->left;
+  new_p->parent = p->parent;
+
+  p->parent = new_p;
+  p->left = new_p->right;
+  new_p->right->parent = p;
+
+  new_p->right = p;
+}
+
+static void rotate_left(node_t *p)
+{
+  node_t *new_p = p->right;
+  new_p->parent = p->parent;
+
+  p->parent = new_p;
+  p->right = new_p->left;
+  new_p->left->parent = p;
+
+  new_p->left = p;
+}
+
+static void rebalance(rbtree *t, node_t *cur)
+{
+  if (cur == NULL || cur->color == RBTREE_BLACK)
+  {
+    return;
+  }
+  node_t *p = cur->parent;
+  if (p == t->nil)
+  {
+    cur->color = RBTREE_BLACK;
+    return;
+  }
+  if (p->color == RBTREE_BLACK)
+  {
+    return;
+  }
+
+  // 부모가 red (부모가 red면, gp도 항상 존재함)
+  node_t *gp = cur->parent->parent;
+  int is_parent_left = gp->left == p;
+  int is_cur_left = p->left == cur;
+  node_t *uncle = is_parent_left ? gp->right : gp->left;
+
+  // 삼촌이 red
+  if (uncle->color == RBTREE_RED)
+  {
+    flipColors(gp, p, uncle);
+  }
+  // 삼촌이 black
+  else
+  {
+    // 꺾인 상태
+    if (is_parent_left ^ is_cur_left)
+    {
+      node_t **p_ptr = is_parent_left ? &(gp->left) : &(gp->right);
+      if (is_cur_left)
+      {
+        rotate_right(p);
+      }
+      else
+      {
+        rotate_left(p);
+      }
+      *p_ptr = cur;
+      p = cur;
+    }
+
+    node_t **gp_ptr = (gp->parent->left == gp) ? &(gp->parent->left) : &(gp->parent->right);
+    change_color(gp);
+    change_color(p);
+    if (is_parent_left)
+    {
+      rotate_right(gp);
+    }
+    else
+    {
+      rotate_left(gp);
+    }
+    *gp_ptr = p;
+  }
+
+  rebalance(t, gp);
+}
+
 node_t *rbtree_insert(rbtree *t, const key_t key)
 {
-  // TODO: implement insert
-  return t->root;
+  node_t *inserted = bst_insert(t, key);
+  rebalance(t, inserted);
+  return inserted;
 }
 
 node_t *rbtree_find(const rbtree *t, const key_t key)
