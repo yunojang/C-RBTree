@@ -104,7 +104,7 @@ static void change_color(node_t *n)
   }
 }
 
-static void flipColors(node_t *p, node_t *c1, node_t *c2)
+static void filp_colors(node_t *p, node_t *c1, node_t *c2)
 {
   int to_parent = p->color == RBTREE_BLACK && c1->color == RBTREE_RED && c2->color == RBTREE_RED;
   int to_child = p->color == RBTREE_RED && c1->color == RBTREE_BLACK && c2->color == RBTREE_BLACK;
@@ -199,7 +199,7 @@ static void rbtree_insert_fixup(rbtree *t, node_t *cur)
   // 삼촌이 red
   if (uncle->color == RBTREE_RED)
   {
-    flipColors(gp, p, uncle);
+    filp_colors(gp, p, uncle);
     rbtree_insert_fixup(t, gp);
   }
   // 삼촌이 black
