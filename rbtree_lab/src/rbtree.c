@@ -87,7 +87,7 @@ static black(node_t *n, int extra_black)
   return n ? ((n->color == RBTREE_BLACK ? 1 : 0) + extra_black) : 0;
 }
 
-static void change_color(node_t *n)
+static void toggle_color(node_t *n)
 {
   if (!n)
   {
@@ -111,9 +111,9 @@ static void filp_colors(node_t *p, node_t *c1, node_t *c2)
 
   if (to_parent || to_child)
   {
-    change_color(p);
-    change_color(c1);
-    change_color(c2);
+    toggle_color(p);
+    toggle_color(c1);
+    toggle_color(c2);
   }
 }
 
@@ -133,8 +133,11 @@ static void transplant(rbtree *t, node_t *p, node_t *c)
   {
     p->parent->right = c;
   }
+  // if (c != t->nil)
+  // {
   // 부모 변경
   c->parent = p->parent;
+  // }
 }
 
 static void rotate_right(rbtree *t, node_t *p)
@@ -169,17 +172,36 @@ static void rotate_left(rbtree *t, node_t *p)
   p->parent = new_p;
 }
 
-static void rbtree_insert_fixup(rbtree *t, node_t *cur)
+static void rb_rotate(rbtree *t, node_t *p, node_t *c)
+{
+  if (p->color != c->color)
+  {
+    toggle_color(p);
+    toggle_color(c);
+  }
+
+  if (p->left == c)
+  {
+    rotate_right(t, p);
+  }
+  else
+  {
+    rotate_left(t, p);
+  }
+}
+
+static void rb_insert_fixup(rbtree *t, node_t *cur)
 {
   node_t *p = cur->parent;
   if (p == t->nil)
   {
+    // cur가 루트일 때
     cur->color = RBTREE_BLACK;
     return;
   }
   if (p->color == RBTREE_BLACK)
   {
-    return;
+    return; // p가 black이면 규칙 문제 없음
   }
 
   // 부모가 red (부모가 red면, gp도 항상 존재함)
@@ -187,47 +209,28 @@ static void rbtree_insert_fixup(rbtree *t, node_t *cur)
   int is_parent_left = gp->left == p;
   int is_cur_left = p->left == cur;
   node_t *uncle = is_parent_left ? gp->right : gp->left;
-
-  // 삼촌이 red
   if (uncle->color == RBTREE_RED)
   {
     filp_colors(gp, p, uncle);
-    rbtree_insert_fixup(t, gp);
+    rb_insert_fixup(t, gp);
   }
-  // 삼촌이 black
   else
   {
-    // 꺾인 상태
+    // 삼촌이 black
     if (is_parent_left ^ is_cur_left)
     {
-      if (is_cur_left)
-      {
-        rotate_right(t, p);
-      }
-      else
-      {
-        rotate_left(t, p);
-      }
+      // gp->p->cur가 꺾인 상태
+      rb_rotate(t, p, cur);
       p = cur;
     }
-
-    change_color(gp);
-    change_color(p);
-    if (is_parent_left)
-    {
-      rotate_right(t, gp);
-    }
-    else
-    {
-      rotate_left(t, gp);
-    }
+    rb_rotate(t, gp, p);
   }
 }
 
 node_t *rbtree_insert(rbtree *t, const key_t key)
 {
   node_t *inserted = bst_insert(t, key);
-  rbtree_insert_fixup(t, inserted);
+  rb_insert_fixup(t, inserted);
   return inserted;
 }
 
@@ -292,8 +295,83 @@ node_t *rbtree_max(const rbtree *t)
 //   return cur;
 // }
 
+#define HAS(v) ((v) == NULL ? 0 : 1)
+
+typedef struct _erased
+{
+  node_t *erased;
+  node_t *replacement;
+} Erased;
+
+Erased bst_erase(rbtree *t, key_t key)
+{
+  node_t *del_node = rbtree_find(t, key);
+  Erased res = {t->nil, t->nil};
+  if (del_node == NULL)
+  {
+    return res;
+  }
+  int childs = HAS(del_node->left) + HAS(del_node->right);
+
+  if (childs == 0)
+  {
+    transplant(t, del_node, t->nil);
+    res.erased = del_node;
+  }
+  else if (childs == 1)
+  {
+    node_t *child = del_node->left ? del_node->left : del_node->right;
+    transplant(t, del_node, child);
+    res.erased = del_node;
+    res.replacement = child;
+  }
+  else
+  {
+    node_t *successor = tree_min(t, del_node->right);
+    del_node->key = successor->key;
+    transplant(t, successor, successor->right);
+    res.erased = successor;
+    res.replacement = successor->right;
+  }
+
+  return res;
+}
+
+void rb_erase_fixup(rbtree *t, node_t *rep)
+{
+  node_t *p = rep->parent;
+  int is_left = p->left == rep;
+  node_t *bro = is_left ? p->right : p->left;
+}
+
 int rbtree_erase(rbtree *t, node_t *p)
 {
+  Erased res = bst_erase(t, p->key);
+  node_t *erased = res.erased,
+         *replacement = res.replacement;
+  if (erased == t->nil)
+  {
+    // 지우려는 노드 없음, 실패
+    return -1;
+  }
+
+  if (erased->color == RBTREE_RED)
+  {
+    // 레드 삭제시 종료
+    free(erased);
+    return 0;
+  }
+  if (replacement == t->root || replacement->color == RBTREE_RED)
+  {
+    // 루트를 대체한 경우 OR red-and-black일 때, black으로 변경 후 종료
+    replacement->color = RBTREE_BLACK;
+    free(erased);
+    return 0;
+  }
+
+  // 지운 노드가 black 일 때, fixup
+  rb_erase_fixup(t, replacement);
+  free(erased);
   return 0;
 }
 
