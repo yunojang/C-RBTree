@@ -147,18 +147,6 @@ static void rotate_right(rbtree *t, node_t *p)
   p->parent = new_p;
 }
 
-// static void rotate_right(node_t *p)
-// {
-//   node_t *new_p = p->left;
-//   new_p->parent = p->parent;
-
-//   p->parent = new_p;
-//   p->left = new_p->right;
-//   new_p->right->parent = p;
-
-//   new_p->right = p;
-// }
-
 static void rotate_left(rbtree *t, node_t *p)
 {
   node_t *new_p = p->right;
@@ -188,18 +176,6 @@ static void rotate_left(rbtree *t, node_t *p)
   new_p->left = p;
   p->parent = new_p;
 }
-
-// static void rotate_left(node_t *p)
-// {
-//   node_t *new_p = p->right;
-//   new_p->parent = p->parent;
-
-//   p->parent = new_p;
-//   p->right = new_p->left;
-//   new_p->left->parent = p;
-
-//   new_p->left = p;
-// }
 
 static void rbtree_insert_fixup(rbtree *t, node_t *cur)
 {
