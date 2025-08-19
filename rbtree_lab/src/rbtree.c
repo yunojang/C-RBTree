@@ -106,8 +106,10 @@ static void toggle_color(node_t *n)
 
 static void filp_colors(node_t *p, node_t *c1, node_t *c2)
 {
-  int to_parent = p->color == RBTREE_BLACK && c1->color == RBTREE_RED && c2->color == RBTREE_RED;
-  int to_child = p->color == RBTREE_RED && c1->color == RBTREE_BLACK && c2->color == RBTREE_BLACK;
+  int to_parent = p->color == RBTREE_BLACK &&
+                  c1->color == RBTREE_RED && c2->color == RBTREE_RED;
+  int to_child = p->color == RBTREE_RED &&
+                 c1->color == RBTREE_BLACK && c2->color == RBTREE_BLACK;
 
   if (to_parent || to_child)
   {
@@ -209,6 +211,7 @@ static void rb_insert_fixup(rbtree *t, node_t *cur)
   int is_parent_left = gp->left == p;
   int is_cur_left = p->left == cur;
   node_t *uncle = is_parent_left ? gp->right : gp->left;
+
   if (uncle->color == RBTREE_RED)
   {
     filp_colors(gp, p, uncle);
@@ -295,7 +298,7 @@ node_t *rbtree_max(const rbtree *t)
 //   return cur;
 // }
 
-#define HAS(v) ((v) == NULL ? 0 : 1)
+#define NOTNIL(t, v) ((v) != (t)->nil)
 
 typedef struct _erased
 {
@@ -311,8 +314,8 @@ Erased bst_erase(rbtree *t, key_t key)
   {
     return res;
   }
-  int childs = HAS(del_node->left) + HAS(del_node->right);
 
+  int childs = NOTNIL(t, del_node->left) + NOTNIL(t, del_node->right);
   if (childs == 0)
   {
     transplant(t, del_node, t->nil);
@@ -320,7 +323,7 @@ Erased bst_erase(rbtree *t, key_t key)
   }
   else if (childs == 1)
   {
-    node_t *child = del_node->left ? del_node->left : del_node->right;
+    node_t *child = del_node->left != t->nil ? del_node->left : del_node->right;
     transplant(t, del_node, child);
     res.erased = del_node;
     res.replacement = child;
@@ -339,9 +342,48 @@ Erased bst_erase(rbtree *t, key_t key)
 
 void rb_erase_fixup(rbtree *t, node_t *rep)
 {
+  if (rep == t->root || rep->color == RBTREE_RED)
+  {
+    // 대체한 노드가 루트나, red-and-black 일 때 black으로 변경 후 종료
+    rep->color = RBTREE_BLACK;
+    return;
+  }
   node_t *p = rep->parent;
   int is_left = p->left == rep;
-  node_t *bro = is_left ? p->right : p->left;
+  int bro_is_left = !is_left;
+
+  node_t *bro = bro_is_left ? p->left : p->right;
+  node_t *inner_nephew = bro_is_left ? bro->right : bro->left;
+  node_t *outer_nephew = !bro_is_left ? bro->right : bro->left;
+
+  // case1
+  if (bro->color == RBTREE_RED)
+  {
+    rb_rotate(t, p, bro);
+    return rb_erase_fixup(t, rep);
+  }
+  // case2
+  if (inner_nephew->color == RBTREE_BLACK && outer_nephew->color == RBTREE_BLACK)
+  {
+    bro->color = RBTREE_RED; // 부모에게 EB 넘기고, Red 전파
+    return rb_erase_fixup(t, p);
+  }
+
+  // bro의 자식 둘다 black은 아닐 때,
+
+  // case3
+  if (outer_nephew->color == RBTREE_BLACK)
+  {
+    rb_rotate(t, bro, inner_nephew);
+    outer_nephew = bro; // outer_nephew가 red가 된다. (case 4로 만듦)
+    bro = inner_nephew;
+  }
+
+  // outer_nephew가 red
+  // case4
+  rb_rotate(t, p, bro);
+  // 회전 후 bh가 모자라진 Red를 black으로 바꿔 해결
+  outer_nephew->color = RBTREE_BLACK;
 }
 
 int rbtree_erase(rbtree *t, node_t *p)
@@ -349,36 +391,85 @@ int rbtree_erase(rbtree *t, node_t *p)
   Erased res = bst_erase(t, p->key);
   node_t *erased = res.erased,
          *replacement = res.replacement;
+
   if (erased == t->nil)
   {
-    // 지우려는 노드 없음, 실패
+    // 지우려는 노드 없음, 삭제 실패
     return -1;
   }
-
   if (erased->color == RBTREE_RED)
   {
-    // 레드 삭제시 종료
-    free(erased);
-    return 0;
-  }
-  if (replacement == t->root || replacement->color == RBTREE_RED)
-  {
-    // 루트를 대체한 경우 OR red-and-black일 때, black으로 변경 후 종료
-    replacement->color = RBTREE_BLACK;
+    // 레드 삭제시 정상 삭제 종료
     free(erased);
     return 0;
   }
 
-  // 지운 노드가 black 일 때, fixup
+  // 지운 노드가 black 일 때, fixup후 종료
   rb_erase_fixup(t, replacement);
   free(erased);
   return 0;
 }
 
+typedef struct _linked_node
+{
+  key_t key;
+  struct _linked_node *next;
+} linked_node;
+
+linked_node *new_linked_node(key_t *key)
+{
+  linked_node *node = malloc(sizeof(linked_node));
+  node->key = key;
+  node->next = NULL;
+  return node;
+}
+
+typedef struct _queue
+{
+  linked_node *head;
+  linked_node *tail;
+} queue;
+
+void enqueue(queue *q, key_t v)
+{
+  linked_node *n = new_linked_node(v);
+  if (q->head == NULL)
+  {
+    q->head = q->tail = n;
+    return;
+  }
+  q->tail->next = n;
+  q->tail = n;
+}
+
+int dequeue(queue *q)
+{
+  linked_node *h = q->head;
+  q->head = h->next;
+  return h->key;
+}
+
+void inorder_traversal(rbtree *t, node_t *cur, queue *q)
+{
+  if (cur == t->nil)
+  {
+    return;
+  }
+  inorder_traversal(t, cur->left, q);
+  enqueue(q, cur->key);
+  inorder_traversal(t, cur->right, q);
+}
+
 int rbtree_to_array(const rbtree *t, key_t *arr, const size_t n)
 {
-  // arr list -> rbtree (insert)
-  // rbtree to array
+  queue q = {NULL, NULL};
+  inorder_traversal(t, t->root, &q);
+
+  // rbtree to array 중위순회결과 담기
+  for (int i = 0; i < n; i++)
+  {
+    arr[i] = dequeue(&q);
+  }
 
   node_t *cur = t->root;
   return 0;
