@@ -82,9 +82,9 @@ node_t *bst_insert(rbtree *t, const key_t key)
   return *cur;
 }
 
-static black(node_t *n, int extra_black)
+static black(node_t *n)
 {
-  return n ? ((n->color == RBTREE_BLACK ? 1 : 0) + extra_black) : 0;
+  return n ? (n->color == RBTREE_BLACK ? 1 : 0) : 0;
 }
 
 static void toggle_color(node_t *n)
@@ -94,7 +94,7 @@ static void toggle_color(node_t *n)
     return;
   }
 
-  if (black(n, 0))
+  if (black(n))
   {
     n->color = RBTREE_RED;
   }
@@ -365,8 +365,8 @@ void rb_erase_fixup(rbtree *t, node_t *rep)
   // case2
   if (inner_nephew->color == RBTREE_BLACK && outer_nephew->color == RBTREE_BLACK)
   {
-    bro->color = RBTREE_RED; // 부모에게 EB 넘기고, Red 전파
-    return rb_erase_fixup(t, p);
+    bro->color = RBTREE_RED;     // 부모에게 EB 넘기고, Red 전파
+    return rb_erase_fixup(t, p); // 부모에게 EB
   }
 
   // bro의 자식 둘다 black은 아닐 때,
@@ -409,6 +409,8 @@ int rbtree_erase(rbtree *t, node_t *p)
   free(erased);
   return 0;
 }
+
+//---
 
 typedef struct _linked_node
 {
